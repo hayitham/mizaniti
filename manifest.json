@@ -1,0 +1,20 @@
+{
+  "name": "ميزانيتي — إدارة مصاريفك اليومية",
+  "short_name": "ميزانيتي",
+  "description": "تطبيق إدارة الدخل والمصاريف والميزانية الشهرية وأهداف الادخار",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
