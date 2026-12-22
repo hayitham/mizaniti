@@ -16,6 +16,8 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --font-ar: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
@@ -96,10 +98,16 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-base font-extrabold text-slate-900 leading-tight">ميزانيتي</h1>
-            <button id="openUserSwitchBtn" type="button" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 rounded-full mt-0.5 transition">
-              <i data-lucide="shield-check" class="w-3 h-3"></i>
-              <span id="activeUserBadgeText">أحمد • مدير</span>
-            </button>
+            <div class="flex items-center gap-1 mt-0.5">
+              <button id="openUserSwitchBtn" type="button" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 rounded-full transition">
+                <i data-lucide="shield-check" class="w-3 h-3"></i>
+                <span id="activeUserBadgeText">أحمد • مدير</span>
+              </button>
+              <span id="cloudSyncBadge" title="حالة المزامنة السحابية" class="inline-flex items-center gap-1 text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">
+                <span id="cloudSyncDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                <span id="cloudSyncText">جاري الربط</span>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -559,6 +567,22 @@
         </div>
       </div>
 
+      <!-- Cloud Sync Setting -->
+      <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="cloud" class="w-4 h-4 text-emerald-700"></i>
+            <span class="text-xs font-extrabold text-slate-900">المزامنة السحابية (Firebase)</span>
+          </div>
+          <span id="settingsSyncStatus" class="text-[10px] font-bold text-emerald-700">متصل</span>
+        </div>
+        <p class="text-[11px] text-slate-600">استخدم نفس «كود العائلة» على تليفونك وتليفون الشريك لمزامنة المصاريف لحظياً.</p>
+        <div class="flex gap-2">
+          <input id="syncRoomInput" type="text" maxlength="32" placeholder="mizaniti_main" class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold num-font focus:outline-none focus:border-emerald-500" />
+          <button id="saveSyncRoomBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">تطبيق</button>
+        </div>
+      </div>
+
       <!-- Biometric / Fingerprint Lock Setting -->
       <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
@@ -591,6 +615,10 @@
         <button id="clearAllDataBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center justify-center gap-2 transition">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
           مسح كل البيانات والبدء من الصفر
+        </button>
+        <button id="logoutBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          تسجيل الخروج
         </button>
       </div>
     </div>
@@ -778,6 +806,42 @@
     </div>
   </div>
 
+  <!-- FULL-SCREEN LOGIN SCREEN -->
+  <div id="loginScreen" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white flex flex-col items-center justify-center px-5 py-8 overflow-y-auto">
+    <div class="w-full max-w-[380px] space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-xl mx-auto">
+          <i data-lucide="wallet" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-2xl font-extrabold tracking-tight">ميزانيتي</h2>
+        <p class="text-xs text-slate-300 font-medium">سجّل الدخول بحسابك للمتابعة</p>
+      </div>
+
+      <form id="loginForm" class="bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 space-y-4 shadow-2xl">
+        <div>
+          <label for="loginUserSelect" class="block text-xs font-bold text-slate-200 mb-1.5">اختر الحساب</label>
+          <select id="loginUserSelect" class="w-full bg-slate-900/80 border border-white/20 rounded-2xl px-3.5 py-3 text-sm font-bold text-white focus:outline-none focus:border-emerald-400"></select>
+        </div>
+
+        <div>
+          <label for="loginPinInput" class="block text-xs font-bold text-slate-200 mb-1.5">كلمة المرور / رمز الدخول (PIN)</label>
+          <input id="loginPinInput" type="password" inputmode="numeric" maxlength="12" required placeholder="أدخل رمز الدخول..." class="w-full bg-slate-900/80 border border-white/20 rounded-2xl px-4 py-3 text-base text-center num-font tracking-widest text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400" />
+        </div>
+
+        <p id="loginErrorMsg" class="hidden text-xs font-bold text-rose-300 text-center bg-rose-500/15 border border-rose-400/30 rounded-xl py-2 px-3"></p>
+
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/30 active:scale-[0.99] transition">
+          تسجيل الدخول
+        </button>
+
+        <div class="pt-2 border-t border-white/10 text-center space-y-1">
+          <p class="text-[11px] text-slate-300">الرموز الافتراضية: المدير <span class="num-font font-bold text-emerald-300">1234</span> • الشريك <span class="num-font font-bold text-emerald-300">0000</span></p>
+          <p class="text-[10px] text-slate-400">يمكن للمدير تغيير الأسماء والرموز لاحقاً من إدارة الصلاحيات</p>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- FULL-SCREEN FINGERPRINT LOCK OVERLAY -->
   <div id="fingerprintLockScreen" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white flex flex-col items-center justify-between px-6 py-12">
     <div class="text-center space-y-2 mt-4">
@@ -821,7 +885,151 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'mizaniti_app_state_v1';
+      const STORAGE_KEY = 'mizaniti_app_state_v2';
+      const SYNC_ROOM_KEY = 'mizaniti_sync_room_v2';
+      const SESSION_KEY = 'mizaniti_logged_in_uid_v2';
+
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyBLdSm3F6FsIjutqpjiRs4XLh-wER9LNNY",
+        authDomain: "mizaniti-4f2de.firebaseapp.com",
+        projectId: "mizaniti-4f2de",
+        storageBucket: "mizaniti-4f2de.firebasestorage.app",
+        messagingSenderId: "309799419906",
+        appId: "1:309799419906:web:7cc44a1662d31f2770a71b",
+        measurementId: "G-BDN96P3PXJ"
+      };
+
+      let firestoreDb = null;
+      let syncUnsubscribe = null;
+      let isApplyingRemoteUpdate = false;
+      let cloudConnected = false;
+
+      function getSyncRoomId() {
+        try {
+          const saved = localStorage.getItem(SYNC_ROOM_KEY);
+          if (saved && saved.trim()) return saved.trim();
+        } catch (e) {}
+        return 'mizaniti_main';
+      }
+
+      function setSyncRoomId(roomId) {
+        const clean = String(roomId || 'family_main').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'mizaniti_main';
+        try {
+          localStorage.setItem(SYNC_ROOM_KEY, clean);
+        } catch (e) {}
+        return clean;
+      }
+
+      function updateCloudBadge(status, label) {
+        const dot = document.getElementById('cloudSyncDot');
+        const txt = document.getElementById('cloudSyncText');
+        const setTxt = document.getElementById('settingsSyncStatus');
+        if (dot) {
+          dot.className = status === 'online'
+            ? 'w-1.5 h-1.5 rounded-full bg-emerald-500'
+            : status === 'error'
+              ? 'w-1.5 h-1.5 rounded-full bg-rose-500'
+              : 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        }
+        if (txt) txt.textContent = label;
+        if (setTxt) setTxt.textContent = label;
+      }
+
+      function extractSharedPayload() {
+        return {
+          currency: state.currency || 'ج.م',
+          expenseAllowance: typeof state.expenseAllowance === 'number' ? state.expenseAllowance : 0,
+          budgets: state.budgets || {},
+          transactions: Array.isArray(state.transactions) ? state.transactions : [],
+          goals: Array.isArray(state.goals) ? state.goals : [],
+          users: Array.isArray(state.users) ? state.users : createDefaultUsers(),
+          updatedAt: Date.now()
+        };
+      }
+
+      function pushStateToCloud() {
+        if (!firestoreDb || isApplyingRemoteUpdate) return;
+        try {
+          const roomId = getSyncRoomId();
+          firestoreDb.collection('mizaniti_spaces').doc(roomId).set(extractSharedPayload(), { merge: true })
+            .then(() => {
+              cloudConnected = true;
+              updateCloudBadge('online', 'متزامن');
+            })
+            .catch(() => {
+              updateCloudBadge('error', 'محلي فقط');
+            });
+        } catch (e) {
+          // Ignore cloud errors offline
+        }
+      }
+
+      function initCloudSync() {
+        const roomInput = document.getElementById('syncRoomInput');
+        if (roomInput) roomInput.value = getSyncRoomId();
+
+        if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.firestore) {
+          updateCloudBadge('error', 'محلي فقط');
+          return;
+        }
+        try {
+          if (!firebase.apps || firebase.apps.length === 0) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+          }
+          firestoreDb = firebase.firestore();
+          subscribeToCloudRoom();
+        } catch (e) {
+          updateCloudBadge('error', 'محلي فقط');
+        }
+      }
+
+      function subscribeToCloudRoom() {
+        if (!firestoreDb) return;
+        if (typeof syncUnsubscribe === 'function') {
+          syncUnsubscribe();
+          syncUnsubscribe = null;
+        }
+        const roomId = getSyncRoomId();
+        updateCloudBadge('connecting', 'جاري الربط');
+        try {
+          const docRef = firestoreDb.collection('mizaniti_spaces').doc(roomId);
+          syncUnsubscribe = docRef.onSnapshot((doc) => {
+            cloudConnected = true;
+            updateCloudBadge('online', 'متزامن');
+            if (!doc.exists) {
+              pushStateToCloud();
+              return;
+            }
+            const data = doc.data();
+            if (!data) return;
+            isApplyingRemoteUpdate = true;
+            try {
+              if (data.currency) state.currency = data.currency;
+              if (typeof data.expenseAllowance === 'number') state.expenseAllowance = data.expenseAllowance;
+              if (data.budgets && typeof data.budgets === 'object') state.budgets = data.budgets;
+              if (Array.isArray(data.transactions)) state.transactions = data.transactions;
+              if (Array.isArray(data.goals)) state.goals = data.goals;
+              if (Array.isArray(data.users) && data.users.length > 0) {
+                state.users = data.users;
+                if (!state.users.some(u => u.id === state.activeUserId)) {
+                  state.activeUserId = state.users[0].id;
+                }
+              }
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              } catch (e) {}
+              populateLoginUserSelect();
+              renderAll();
+            } finally {
+              isApplyingRemoteUpdate = false;
+            }
+          }, () => {
+            updateCloudBadge('error', 'محلي فقط');
+          });
+        } catch (e) {
+          updateCloudBadge('error', 'محلي فقط');
+        }
+      }
 
       const ARABIC_MONTHS = [
         'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -878,9 +1086,8 @@
 
       function createDefaultUsers() {
         return [
-          { id: 'u_admin', name: 'أحمد', role: 'admin', pin: '', permissions: getDefaultPermsForRole('admin') },
-          { id: 'u_partner', name: 'سارة', role: 'editor', pin: '', permissions: getDefaultPermsForRole('editor') },
-          { id: 'u_viewer', name: 'محمود', role: 'viewer', pin: '', permissions: getDefaultPermsForRole('viewer') }
+          { id: 'u_admin', name: 'المدير', role: 'admin', pin: '1234', permissions: getDefaultPermsForRole('admin') },
+          { id: 'u_partner', name: 'الشريك', role: 'editor', pin: '0000', permissions: getDefaultPermsForRole('editor') }
         ];
       }
 
@@ -889,40 +1096,28 @@
       }
 
       function createDemoState() {
+        const now = new Date();
         return {
           currency: 'ج.م',
-          expenseAllowance: 10000,
+          expenseAllowance: 0,
           biometric: { enabled: false, credentialId: '', fallbackPin: '1234' },
           activeUserId: 'u_admin',
           users: createDefaultUsers(),
-          currentYear: 2026,
-          currentMonth: 11, // 0-indexed: 11 = December
+          currentYear: now.getFullYear(),
+          currentMonth: now.getMonth(),
           budgets: {
-            food: 3000,
-            transport: 1200,
-            bills: 1500,
-            shopping: 1500,
-            health: 800,
-            fun: 1000,
-            housing: 3500,
-            education: 1500,
-            other_exp: 700
+            food: 0,
+            transport: 0,
+            bills: 0,
+            shopping: 0,
+            health: 0,
+            fun: 0,
+            housing: 0,
+            education: 0,
+            other_exp: 0
           },
-          transactions: [
-            { id: 't1', type: 'income', amount: 12500, category: 'salary', note: 'راتب شهر ديسمبر', date: '2026-12-01', time: '09:30' },
-            { id: 't2', type: 'expense', amount: 3000, category: 'housing', note: 'إيجار الشقة', date: '2026-12-02', time: '11:00' },
-            { id: 't3', type: 'expense', amount: 1450, category: 'food', note: 'طلبات السوبر ماركت', date: '2026-12-05', time: '17:20' },
-            { id: 't4', type: 'expense', amount: 850, category: 'bills', note: 'فاتورة الكهرباء والإنترنت', date: '2026-12-09', time: '13:15' },
-            { id: 't5', type: 'income', amount: 2400, category: 'freelance', note: 'تصميم مشروع فريلانس', date: '2026-12-12', time: '15:40' },
-            { id: 't6', type: 'expense', amount: 620, category: 'transport', note: 'مواصلات ومشاوير', date: '2026-12-15', time: '08:45' },
-            { id: 't7', type: 'expense', amount: 1100, category: 'shopping', note: 'ملابس شتوي', date: '2026-12-18', time: '19:10' },
-            { id: 't8', type: 'expense', amount: 380, category: 'fun', note: 'كافيه وخروجة مع الأصحاب', date: '2026-12-20', time: '21:05' },
-            { id: 't9', type: 'expense', amount: 290, category: 'health', note: 'أدوية من الصيدلية', date: '2026-12-21', time: '18:30' }
-          ],
-          goals: [
-            { id: 'g1', name: 'صندوق الطوارئ', target: 15000, saved: 5500 },
-            { id: 'g2', name: 'تحديث الموبايل', target: 12000, saved: 7200 }
-          ]
+          transactions: [],
+          goals: []
         };
       }
 
@@ -963,11 +1158,14 @@
         return createDemoState();
       }
 
-      function saveState() {
+      function saveState(skipCloud) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
           // Ignore storage errors
+        }
+        if (!skipCloud) {
+          pushStateToCloud();
         }
       }
 
@@ -1489,7 +1687,8 @@
         document.getElementById('txAmountInput').value = editTx ? editTx.amount : '';
         document.getElementById('txNoteInput').value = editTx ? (editTx.note || '') : '';
 
-        const defaultDate = `${state.currentYear}-${String(state.currentMonth + 1).padStart(2, '0')}-22`;
+        const today = new Date();
+        const defaultDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         document.getElementById('txDateInput').value = editTx ? editTx.date : defaultDate;
         document.getElementById('txTimeInput').value = editTx ? (editTx.time || getCurrentTimeHHMM()) : getCurrentTimeHHMM();
 
@@ -1590,6 +1789,44 @@
             ? 'w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center justify-center transition'
             : 'w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 flex items-center justify-center transition';
         }
+      }
+
+      function getLoggedInUserId() {
+        try {
+          return localStorage.getItem(SESSION_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function setLoggedInUserId(uid) {
+        try {
+          if (uid) localStorage.setItem(SESSION_KEY, uid);
+          else localStorage.removeItem(SESSION_KEY);
+        } catch (e) {}
+      }
+
+      function populateLoginUserSelect() {
+        const sel = document.getElementById('loginUserSelect');
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = state.users.map(u => {
+          const r = ROLE_META[u.role] || ROLE_META.viewer;
+          return `<option value="${u.id}">${escapeHtml(u.name)} (${r.label})</option>`;
+        }).join('');
+        if (prev && state.users.some(u => u.id === prev)) sel.value = prev;
+      }
+
+      function showLoginScreen() {
+        populateLoginUserSelect();
+        document.getElementById('loginPinInput').value = '';
+        document.getElementById('loginErrorMsg').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+        refreshIcons();
+      }
+
+      function hideLoginScreen() {
+        document.getElementById('loginScreen').classList.add('hidden');
       }
 
       function openFingerprintLockScreen(autoPrompt) {
@@ -1759,6 +1996,11 @@
                   </select>
                   ${!isSelf ? `<button type="button" data-delete-user="${u.id}" aria-label="حذف المستخدم" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
                 </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <input type="text" data-edit-user-name="${u.id}" value="${escapeHtml(u.name)}" maxlength="24" placeholder="الاسم" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-emerald-500" />
+                <input type="text" data-edit-user-pin="${u.id}" value="${escapeHtml(u.pin || '')}" maxlength="12" placeholder="رمز الدخول PIN" class="w-28 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold num-font text-center text-slate-700 focus:outline-none focus:border-emerald-500" />
               </div>
 
               <div class="grid grid-cols-2 gap-1.5">
@@ -2308,7 +2550,8 @@
             document.getElementById('pinVerifyInput').focus();
           } else {
             state.activeUserId = target.id;
-            saveState();
+            setLoggedInUserId(target.id);
+            saveState(true);
             closeModal('userSwitchModal');
             renderAll();
             showToast(`تم التبديل إلى ${target.name} (${(ROLE_META[target.role] || ROLE_META.viewer).label})`);
@@ -2321,8 +2564,9 @@
           const entered = document.getElementById('pinVerifyInput').value.trim();
           if (target && entered === target.pin) {
             state.activeUserId = target.id;
+            setLoggedInUserId(target.id);
             pendingPinUserId = null;
-            saveState();
+            saveState(true);
             closeModal('userSwitchModal');
             renderAll();
             showToast(`تم الدخول بحساب ${target.name}`);
@@ -2353,6 +2597,29 @@
 
         document.getElementById('permissionsUsersList').addEventListener('change', (e) => {
           if (!requirePerm('canManageUsers')) return;
+          const nameInp = e.target.closest('[data-edit-user-name]');
+          if (nameInp) {
+            const u = state.users.find(x => x.id === nameInp.dataset.editUserName);
+            const v = nameInp.value.trim();
+            if (u && v) {
+              u.name = v;
+              saveState();
+              populateLoginUserSelect();
+              renderAll();
+              showToast('تم تحديث الاسم');
+            }
+            return;
+          }
+          const pinInp = e.target.closest('[data-edit-user-pin]');
+          if (pinInp) {
+            const u = state.users.find(x => x.id === pinInp.dataset.editUserPin);
+            if (u) {
+              u.pin = pinInp.value.trim();
+              saveState();
+              showToast(`تم تحديث رمز دخول ${u.name}`);
+            }
+            return;
+          }
           const roleSel = e.target.closest('[data-user-role]');
           if (roleSel) {
             const u = state.users.find(x => x.id === roleSel.dataset.userRole);
@@ -2461,13 +2728,61 @@
           closeModal('confirmModal');
           if (typeof cb === 'function') cb();
         });
+
+        document.getElementById('saveSyncRoomBtn').addEventListener('click', () => {
+          const val = document.getElementById('syncRoomInput').value;
+          const clean = setSyncRoomId(val);
+          document.getElementById('syncRoomInput').value = clean;
+          subscribeToCloudRoom();
+          showToast(`تم الربط بكود العائلة: ${clean}`);
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const uid = document.getElementById('loginUserSelect').value;
+          const enteredPin = document.getElementById('loginPinInput').value.trim();
+          const errEl = document.getElementById('loginErrorMsg');
+          const user = state.users.find(u => u.id === uid);
+          if (!user) {
+            errEl.textContent = 'يرجى اختيار حساب صحيح';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          const expectedPin = (user.pin || '').trim();
+          if (expectedPin && enteredPin !== expectedPin) {
+            errEl.textContent = 'رمز الدخول غير صحيح، حاول مرة أخرى';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          errEl.classList.add('hidden');
+          state.activeUserId = user.id;
+          setLoggedInUserId(user.id);
+          saveState(true);
+          hideLoginScreen();
+          renderAll();
+          showToast(`أهلاً بك يا ${user.name}`);
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+          closeModal('settingsModal');
+          setLoggedInUserId('');
+          showLoginScreen();
+          showToast('تم تسجيل الخروج');
+        });
       }
 
       // Initialize
       populateCategoryFilter();
       initEvents();
+      const savedUid = getLoggedInUserId();
+      if (savedUid && state.users.some(u => u.id === savedUid)) {
+        state.activeUserId = savedUid;
+      }
       renderAll();
-      if (state.biometric && state.biometric.enabled) {
+      initCloudSync();
+      if (!savedUid || !state.users.some(u => u.id === savedUid)) {
+        showLoginScreen();
+      } else if (state.biometric && state.biometric.enabled) {
         openFingerprintLockScreen(true);
       }
     })();
