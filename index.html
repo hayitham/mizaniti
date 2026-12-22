@@ -1563,12 +1563,21 @@
 
       function updateFingerprintUI() {
         const enabled = Boolean(state.biometric && state.biometric.enabled);
+        const hasRealCred = Boolean(state.biometric && state.biometric.credentialId);
         const statusEl = document.getElementById('fpStatusText');
         const toggleBtn = document.getElementById('toggleFingerprintBtn');
         const quickLock = document.getElementById('quickLockBtn');
         if (statusEl) {
-          statusEl.textContent = enabled ? 'مفعّل — محمي بالبصمة' : 'غير مفعّل';
-          statusEl.className = enabled ? 'text-[11px] font-bold text-emerald-700' : 'text-[11px] font-semibold text-slate-500';
+          if (enabled && hasRealCred) {
+            statusEl.textContent = 'مفعّل — مربوط ببصمة الجهاز الحقيقية';
+            statusEl.className = 'text-[11px] font-bold text-emerald-700';
+          } else if (enabled) {
+            statusEl.textContent = 'مفعّل — محمي برمز PIN (الجهاز لا يدعم البصمة)';
+            statusEl.className = 'text-[11px] font-bold text-amber-700';
+          } else {
+            statusEl.textContent = 'غير مفعّل';
+            statusEl.className = 'text-[11px] font-semibold text-slate-500';
+          }
         }
         if (toggleBtn) {
           toggleBtn.textContent = enabled ? 'إيقاف' : 'تفعيل';
@@ -1583,84 +1592,112 @@
         }
       }
 
-      function openFingerprintLockScreen() {
+      function openFingerprintLockScreen(autoPrompt) {
         const user = getActiveUser();
         const roleInfo = ROLE_META[user.role] || ROLE_META.viewer;
+        const hasRealCred = Boolean(state.biometric && state.biometric.credentialId);
         document.getElementById('lockScreenUserLabel').textContent = `${user.name} • ${roleInfo.label}`;
-        document.getElementById('fpScanHint').textContent = 'المس أيقونة البصمة لفتح التطبيق';
-        document.getElementById('lockPinFallbackBox').classList.add('hidden');
+        document.getElementById('fpScanHint').textContent = hasRealCred
+          ? 'اضغط على أيقونة البصمة لاستدعاء مستشعر تليفونك'
+          : 'لم يتم ربط بصمة حقيقية على هذا الجهاز — استخدم رمز PIN';
+        document.getElementById('fpModeNote').textContent = hasRealCred
+          ? 'مربوط ببصمة الجهاز الحقيقية (WebAuthn)'
+          : 'افتح من موبايل يدعم البصمة وفعّلها من الإعدادات، أو ادخل بـ PIN';
+        document.getElementById('lockPinFallbackBox').classList.toggle('hidden', hasRealCred);
         document.getElementById('lockPinInput').value = '';
         document.getElementById('fingerprintLockScreen').classList.remove('hidden');
         refreshIcons();
+        if (autoPrompt && hasRealCred) {
+          setTimeout(() => verifyBiometricAndUnlock(), 250);
+        }
       }
 
-      function unlockAppSuccess() {
+      function unlockAppSuccess(msg) {
         document.getElementById('fingerprintLockScreen').classList.add('hidden');
-        showToast('تم التحقق من البصمة وفتح التطبيق');
+        showToast(msg || 'تم التحقق وفتح التطبيق');
       }
 
       async function registerRealBiometricIfSupported() {
         try {
-          if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) return false;
+          if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+            return { ok: false, reason: 'المتصفح أو الرابط الحالي لا يدعم مستشعر البصمة (يتطلب HTTPS على الموبايل)' };
+          }
           const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-          if (!avail) return false;
+          if (!avail) {
+            return { ok: false, reason: 'هذا الجهاز لا يحتوي على مستشعر بصمة مفعّل (فعّل قفل الشاشة بالبصمة أولاً)' };
+          }
           const challenge = new Uint8Array(32);
           crypto.getRandomValues(challenge);
           const userId = new Uint8Array(16);
           crypto.getRandomValues(userId);
+          const rpObj = { name: 'ميزانيتي' };
+          if (window.location.hostname && window.location.hostname !== '') {
+            rpObj.id = window.location.hostname;
+          }
           const cred = await navigator.credentials.create({
             publicKey: {
               challenge,
-              rp: { name: 'ميزانيتي' },
+              rp: rpObj,
               user: { id: userId, name: getActiveUser().name, displayName: getActiveUser().name },
               pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-              timeout: 30000
+              authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                residentKey: 'preferred',
+                userVerification: 'required'
+              },
+              attestation: 'none',
+              timeout: 60000
             }
           });
           if (cred && cred.rawId) {
             state.biometric.credentialId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-            return true;
+            return { ok: true };
           }
+          return { ok: false, reason: 'لم يكتمل تسجيل البصمة' };
         } catch (e) {
-          return false;
+          return { ok: false, reason: e && e.name === 'NotAllowedError' ? 'تم إلغاء طلب البصمة' : 'تعذر الوصول لمستشعر البصمة على هذا الجهاز' };
         }
-        return false;
       }
 
       async function verifyBiometricAndUnlock() {
         const hint = document.getElementById('fpScanHint');
-        hint.textContent = 'جاري التحقق من البصمة...';
-
-        if (state.biometric && state.biometric.credentialId && window.PublicKeyCredential && navigator.credentials && navigator.credentials.get) {
-          try {
-            const rawStr = atob(state.biometric.credentialId);
-            const rawId = new Uint8Array(rawStr.length);
-            for (let i = 0; i < rawStr.length; i++) rawId[i] = rawStr.charCodeAt(i);
-            const challenge = new Uint8Array(32);
-            crypto.getRandomValues(challenge);
-            const assertion = await navigator.credentials.get({
-              publicKey: {
-                challenge,
-                allowCredentials: [{ id: rawId, type: 'public-key' }],
-                userVerification: 'required',
-                timeout: 30000
-              }
-            });
-            if (assertion) {
-              unlockAppSuccess();
-              return;
-            }
-          } catch (e) {
-            hint.textContent = 'لم يتم التحقق — جرب مرة أخرى أو استخدم PIN';
-            return;
-          }
+        if (!state.biometric || !state.biometric.credentialId) {
+          hint.textContent = 'لا توجد بصمة مسجلة على هذا الجهاز — استخدم رمز PIN بالأسفل';
+          document.getElementById('lockPinFallbackBox').classList.remove('hidden');
+          document.getElementById('lockPinInput').focus();
+          return;
+        }
+        if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.get) {
+          hint.textContent = 'مستشعر البصمة غير متاح هنا — استخدم رمز PIN بالأسفل';
+          document.getElementById('lockPinFallbackBox').classList.remove('hidden');
+          return;
         }
 
-        // Smooth interactive scan for preview / devices without HTTPS WebAuthn
-        setTimeout(() => {
-          unlockAppSuccess();
-        }, 550);
+        hint.textContent = 'ضع إصبعك على مستشعر البصمة في جهازك...';
+        try {
+          const rawStr = atob(state.biometric.credentialId);
+          const rawId = new Uint8Array(rawStr.length);
+          for (let i = 0; i < rawStr.length; i++) rawId[i] = rawStr.charCodeAt(i);
+          const challenge = new Uint8Array(32);
+          crypto.getRandomValues(challenge);
+          const publicKeyOpts = {
+            challenge,
+            allowCredentials: [{ id: rawId, type: 'public-key', transports: ['internal'] }],
+            userVerification: 'required',
+            timeout: 60000
+          };
+          if (window.location.hostname && window.location.hostname !== '') {
+            publicKeyOpts.rpId = window.location.hostname;
+          }
+          const assertion = await navigator.credentials.get({ publicKey: publicKeyOpts });
+          if (assertion) {
+            unlockAppSuccess('تم التحقق ببصمة الجهاز الحقيقية');
+            return;
+          }
+          hint.textContent = 'فشل التحقق — حاول مرة أخرى';
+        } catch (e) {
+          hint.textContent = 'لم يتم التحقق من البصمة — اضغط للمحاولة مرة أخرى أو استخدم PIN';
+        }
       }
 
       function renderUserSwitchList() {
@@ -2355,14 +2392,20 @@
         });
 
         // Fingerprint Lock Events
-        document.getElementById('quickLockBtn').addEventListener('click', () => {
-          if (!state.biometric || !state.biometric.enabled) {
-            state.biometric = state.biometric || { enabled: false, credentialId: '', fallbackPin: '1234' };
+        document.getElementById('quickLockBtn').addEventListener('click', async () => {
+          state.biometric = state.biometric || { enabled: false, credentialId: '', fallbackPin: '1234' };
+          if (!state.biometric.enabled || !state.biometric.credentialId) {
+            const res = await registerRealBiometricIfSupported();
             state.biometric.enabled = true;
             saveState();
             updateFingerprintUI();
+            if (res.ok) {
+              showToast('تم ربط بصمة جهازك الحقيقية');
+            } else {
+              showToast(res.reason || 'سيتم القفل برمز PIN');
+            }
           }
-          openFingerprintLockScreen();
+          openFingerprintLockScreen(false);
         });
 
         document.getElementById('toggleFingerprintBtn').addEventListener('click', async () => {
@@ -2374,11 +2417,15 @@
             updateFingerprintUI();
             showToast('تم إيقاف قفل البصمة');
           } else {
-            await registerRealBiometricIfSupported();
+            const res = await registerRealBiometricIfSupported();
             state.biometric.enabled = true;
             saveState();
             updateFingerprintUI();
-            showToast('تم تفعيل قفل البصمة بنجاح');
+            if (res.ok) {
+              showToast('تم ربط بصمة جهازك الحقيقية بنجاح');
+            } else {
+              showToast(res.reason || 'تم التفعيل برمز PIN البديل');
+            }
           }
         });
 
@@ -2420,6 +2467,9 @@
       populateCategoryFilter();
       initEvents();
       renderAll();
+      if (state.biometric && state.biometric.enabled) {
+        openFingerprintLockScreen(true);
+      }
     })();
   </script>
 </body>
