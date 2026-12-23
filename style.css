@@ -1,0 +1,70 @@
+/* ==========================================
+   ميزانيتي (Mizaniti) — Stylesheet v1.3
+   ========================================== */
+
+:root {
+  --font-ar: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+}
+body {
+  font-family: var(--font-ar);
+  background-color: #f1f5f9;
+  color: #0f172a;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+.app-shell {
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background-color: #f8fafc;
+  position: relative;
+  box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+}
+.num-font {
+  font-family: 'Inter', 'Cairo', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.sheet-backdrop {
+  transition: opacity 0.2s ease;
+}
+.sheet-panel {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tab-btn.active {
+  color: #059669;
+}
+.tab-btn.active .tab-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+.tab-dot {
+  opacity: 0;
+  transform: scale(0);
+  transition: all 0.2s ease;
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in {
+  animation: fadeInUp 0.22s ease forwards;
+}
+@keyframes fpPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+  50% { box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
+}
+.fp-pulse {
+  animation: fpPulse 1.8s infinite;
+}
+@media print {
+  body * { visibility: hidden; }
+  #reportPrintable, #reportPrintable * { visibility: visible; }
+  #reportPrintable { position: fixed; inset: 0; background: #fff; padding: 16px; }
+}

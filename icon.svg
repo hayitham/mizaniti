@@ -1,13 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="walletGrad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#10b981"/>
       <stop offset="100%" stop-color="#0d9488"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <rect x="143" y="123" width="215" height="62" rx="22" fill="#ffffff" fill-opacity="0.28"/>
-  <rect x="123" y="154" width="266" height="225" rx="40" fill="#ffffff"/>
-  <rect x="292" y="230" width="112" height="72" rx="36" fill="#0f766e"/>
-  <circle cx="328" cy="266" r="14" fill="#ffffff"/>
+  <rect x="82" y="62" width="318" height="112" rx="40" fill="#0f766e"/>
+  <rect x="41" y="112" width="410" height="338" rx="66" fill="url(#walletGrad)"/>
+  <rect x="297" y="225" width="184" height="113" rx="56" fill="#0f172a"/>
+  <circle cx="358" cy="281" r="24" fill="#ffffff"/>
 </svg>
