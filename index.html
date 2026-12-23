@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="theme-color" content="#059669" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -625,11 +628,15 @@
           <i data-lucide="trash-2" class="w-4 h-4"></i>
           مسح كل البيانات والبدء من الصفر
         </button>
+        <button id="checkUpdateBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          تحديث التطبيق لآخر إصدار
+        </button>
         <button id="logoutBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
           <i data-lucide="log-out" class="w-4 h-4"></i>
           تسجيل الخروج
         </button>
-        <p class="text-center text-[11px] font-bold text-slate-400 num-font pt-1">ميزانيتي — الإصدار <span class="app-version-label">v1.1</span></p>
+        <p class="text-center text-[11px] font-bold text-slate-400 num-font pt-1">ميزانيتي — الإصدار <span class="app-version-label">v1.2</span></p>
       </div>
     </div>
   </div>
@@ -852,7 +859,7 @@
         <div class="pt-2 border-t border-white/10 text-center space-y-1">
           <p class="text-[11px] text-slate-300">الرموز الافتراضية: هيثم فتحي <span class="num-font font-bold text-emerald-300">1234</span> • الشريك <span class="num-font font-bold text-emerald-300">0000</span></p>
           <p class="text-[10px] text-slate-400">يمكن للمدير تغيير الأسماء والرموز لاحقاً من إدارة الصلاحيات</p>
-          <p class="text-[10px] font-bold text-emerald-400/80 num-font pt-1">الإصدار <span class="app-version-label">v1.1</span></p>
+          <p class="text-[10px] font-bold text-emerald-400/80 num-font pt-1">الإصدار <span class="app-version-label">v1.2</span></p>
         </div>
       </form>
     </div>
@@ -886,7 +893,7 @@
         <input id="lockPinInput" type="password" inputmode="numeric" maxlength="20" placeholder="أدخل رمز PIN (الافتراضي 1234)" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-center num-font text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400" />
         <button id="lockPinSubmitBtn" type="button" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold transition">فتح التطبيق</button>
       </div>
-      <p class="text-center text-[10px] font-bold text-slate-400 num-font pt-1">ميزانيتي • الإصدار <span class="app-version-label">v1.1</span></p>
+      <p class="text-center text-[10px] font-bold text-slate-400 num-font pt-1">ميزانيتي • الإصدار <span class="app-version-label">v1.2</span></p>
     </div>
   </div>
 
@@ -902,7 +909,7 @@
     (function () {
       'use strict';
 
-      const APP_VERSION = 'v1.1';
+      const APP_VERSION = 'v1.2';
       const STORAGE_KEY = 'mizaniti_app_state_v3';
       const SYNC_ROOM_KEY = 'mizaniti_sync_room_v3';
       const LAST_USER_KEY = 'mizaniti_last_uid_v3';
@@ -979,6 +986,38 @@
             });
         } catch (e) {
           // Ignore cloud errors offline
+        }
+      }
+
+      function forceReloadFresh(ver) {
+        try {
+          const base = window.location.origin + window.location.pathname;
+          window.location.replace(`${base}?v=${encodeURIComponent(ver || Date.now())}&t=${Date.now()}`);
+        } catch (e) {
+          window.location.reload();
+        }
+      }
+
+      async function checkAppUpdate(manual) {
+        try {
+          if (!window.location.protocol.startsWith('http')) {
+            if (manual) showToast(`أنت على أحدث إصدار (${APP_VERSION})`);
+            return;
+          }
+          const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!resp.ok) {
+            if (manual) forceReloadFresh(Date.now());
+            return;
+          }
+          const info = await resp.json();
+          if (info && info.version && info.version !== APP_VERSION) {
+            showToast(`جاري التحديث إلى ${info.version}...`);
+            setTimeout(() => forceReloadFresh(info.version), 450);
+          } else if (manual) {
+            showToast(`تطبيقك محدث بالفعل على آخر إصدار (${APP_VERSION})`);
+          }
+        } catch (e) {
+          if (manual) forceReloadFresh(Date.now());
         }
       }
 
@@ -2813,6 +2852,10 @@
           refreshIcons();
         });
 
+        document.getElementById('checkUpdateBtn').addEventListener('click', () => {
+          checkAppUpdate(true);
+        });
+
         document.getElementById('logoutBtn').addEventListener('click', () => {
           closeModal('settingsModal');
           hideAdminAmounts = true;
@@ -2830,6 +2873,7 @@
       }
       renderAll();
       initCloudSync();
+      checkAppUpdate(false);
       document.querySelectorAll('.app-version-label').forEach(el => { el.textContent = APP_VERSION; });
       if (state.biometric && state.biometric.enabled && state.biometric.credentialId) {
         openFingerprintLockScreen(true);
