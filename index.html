@@ -629,6 +629,7 @@
           <i data-lucide="log-out" class="w-4 h-4"></i>
           تسجيل الخروج
         </button>
+        <p class="text-center text-[11px] font-bold text-slate-400 num-font pt-1">ميزانيتي — الإصدار <span class="app-version-label">v1.1</span></p>
       </div>
     </div>
   </div>
@@ -851,6 +852,7 @@
         <div class="pt-2 border-t border-white/10 text-center space-y-1">
           <p class="text-[11px] text-slate-300">الرموز الافتراضية: هيثم فتحي <span class="num-font font-bold text-emerald-300">1234</span> • الشريك <span class="num-font font-bold text-emerald-300">0000</span></p>
           <p class="text-[10px] text-slate-400">يمكن للمدير تغيير الأسماء والرموز لاحقاً من إدارة الصلاحيات</p>
+          <p class="text-[10px] font-bold text-emerald-400/80 num-font pt-1">الإصدار <span class="app-version-label">v1.1</span></p>
         </div>
       </form>
     </div>
@@ -884,6 +886,7 @@
         <input id="lockPinInput" type="password" inputmode="numeric" maxlength="20" placeholder="أدخل رمز PIN (الافتراضي 1234)" class="w-full bg-slate-900/70 border border-white/20 rounded-xl px-3 py-2 text-sm text-center num-font text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400" />
         <button id="lockPinSubmitBtn" type="button" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold transition">فتح التطبيق</button>
       </div>
+      <p class="text-center text-[10px] font-bold text-slate-400 num-font pt-1">ميزانيتي • الإصدار <span class="app-version-label">v1.1</span></p>
     </div>
   </div>
 
@@ -899,6 +902,7 @@
     (function () {
       'use strict';
 
+      const APP_VERSION = 'v1.1';
       const STORAGE_KEY = 'mizaniti_app_state_v3';
       const SYNC_ROOM_KEY = 'mizaniti_sync_room_v3';
       const LAST_USER_KEY = 'mizaniti_last_uid_v3';
@@ -1872,7 +1876,7 @@
         document.getElementById('fingerprintLockScreen').classList.remove('hidden');
         refreshIcons();
         if (autoPrompt && hasRealCred) {
-          setTimeout(() => verifyBiometricAndUnlock(), 250);
+          setTimeout(() => { verifyBiometricAndUnlock(false); }, 150);
         }
       }
 
@@ -2826,8 +2830,9 @@
       }
       renderAll();
       initCloudSync();
+      document.querySelectorAll('.app-version-label').forEach(el => { el.textContent = APP_VERSION; });
       if (state.biometric && state.biometric.enabled && state.biometric.credentialId) {
-        openFingerprintLockScreen(false);
+        openFingerprintLockScreen(true);
       } else {
         showLoginScreen();
       }
